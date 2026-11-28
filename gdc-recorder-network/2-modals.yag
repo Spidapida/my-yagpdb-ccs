@@ -79,15 +79,21 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 {{end}}
 
 {{if eq .CustomID "record-requestSubmit"}}
-	{{sendResponse nil (complexMessage "content" "Processing your request..." "ephemeral" true)}}
+	{{sendResponse nil (complexMessage "content" "Processing your request, please wait..." "ephemeral" true)}}
 	{{$lvlID := reFind `\d{2,9}` .ModalValues.lvlID.value}}
 	{{if not $lvlID}}
-		{{sendMessage nil "Invalid level ID."}}
+		{{editResponse $IT nil "Invalid level ID."}}
+		{{return}}
+	{{end}}
+	{{$LL := .ModalValues.lvlSong.value}}
+	{{$LM := reFindAll .LinkRegex $LL}}
+	{{if and $LL (not $LM)}}
+		{{editResponse $IT nil "Level music does not contain a link to the song. If your request does not need NONG for the level, then leave the section blank to avoid confusion."}}
 		{{return}}
 	{{end}}
 
 	{{$fetch := sendMessageRetID $recConst.recTemp (print "https://gdbrowser.com/" $lvlID)}}
-	{{$regex := `(?i) by [ a-z0-9\-]+$`}}
+	{{$regex := `(?i)\[([a-z0-9 \-]{1,})\]\(<?https?://\S{2,}>?\)`}}
 	{{$embed := sdict}}
 	{{range 5}}
 		{{sleep 1}}
@@ -97,79 +103,101 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 			{{break}}
 		{{end}}
 	{{end}}
-	{{$msg := $recConst.lastID}}
-	{{$Z := 0}}
-	{{$lvlName := ""}}
-	{{$creator := ""}}
-	{{$star := ""}}
-	{{$inDiff := ""}}
-	{{$inLen := ""}}
-	{{$kind := "Classic"}}
-	{{$inSong := ""}}
-	{{$download := ""}}
+	{{$lvlName := "❓"}}
+	{{$creator := "❓"}}
+	{{$userCoin := -1}}
+	{{$lvlKind := "❓"}}
 	{{$notes := "*empty*"}}
-	{{if $NT := .ModalValues.notes.value}}
-		{{$notes = reReplace `[\*_~\x60\|\n]` $NT " "}}
+	{{if $nt := .ModalValues.notes.value}}
+		{{$notes = reReplace `[\*_~\x60\|\n]` $nt " "}}
 	{{end}}
+	{{$inDiff := index .ModalValues.lvlDiff.value 0}}
+	{{$inLen := index .ModalValues.lvlLen.value 0}}
+	{{$str0 := " (in level):** "}}
+	{{$lvlMusic := ""}}
+	{{if $LM}}
+		{{$str0 = " (NONG):** "}}
+		{{$l := 0}}
+		{{range $LM}}
+			{{if gt $l 0}}
+				{{$lvlMusic = print $lvlMusic ", "}}
+			{{end}}
+			{{$lvlMusic = print $lvlMusic .}}
+			{{$l = add $l 1}}
+		{{end}}
+	{{end}}
+	{{$info3 := sdict}}
+	{{$ZZ := componentBuilder}}
 
 	{{if $embed}}
-		{{if eq $embed.Title "Level Search"}}
+		{{if ne $embed.Type "components"}}
 			{{editResponse $IT nil $recConst.respLvlInv}}
 			{{return}}
 		{{else}}
-			{{$lvlName = reReplace $regex $embed.Title ""}}
-			{{$creator = slice (reFind $regex $embed.Title) 4}}
-			{{$LS := split $embed.Description " | "}}
-			{{$star = slice (index $LS 1) 7}}
-			{{$inDiff = slice (index $LS 2) 12}}
-			{{if eq $star "0"}}
-				{{$inDiff = index .ModalValues.lvlDiff.value 0}}
+			{{$info1 := reFindAllSubmatches $regex (index (index (index $embed.Components 0).Components 0).Components 0).Content 2}}
+			{{$info2 := (index (index $embed.Components 0).Components 2).Content}}
+			{{$lvlName = index $info1 0 1}}
+			{{$creator = index $info1 1 1}}
+			{{$uc := `<:(usercoin|unverifiedcoin):(611719909797396480|611719908513808390)>`}}
+			{{$userCoin = len (reFindAll $uc $info2)}}
+			{{$info2 = split $info2 "\n"}}
+			{{$last := sub (len $info2) 1}}
+			{{if not $lvlMusic}}
+				{{$lvlMusic = slice (index $info2 $last) 28 | trimSpace}}
 			{{end}}
-			{{$inLen = slice (index $LS 5) 8}}
-			{{if eq $inLen "Plat"}}
-				{{$kind = "Platformer"}}
-			{{end}}
-			{{/* {{$likes := slice (index $LS 4) 7}} */}}
-			{{$inLen = index .ModalValues.lvlLen.value 0}}
-			{{$inSong = slice (index $LS 6) 6}}
-			{{$download = slice (index $LS 3) 11}}
-			{{$str0 := ":** "}}
-			{{$songDisp := ""}}
-			{{if $indS := reFind .LinkRegex .ModalValues.lvlSong.value}}
-				{{$inSong = $indS}}
-				{{$str0 = " (NONG):** "}}
-			{{else}}
-				{{$eo := reFind `\(\w{1,}\)$` $inSong}}
-				{{$re := reFind `\d{1,7}` $eo}}
-				{{if (in $eo "Level")}}
-				{{else if (reFind `\d{8,}` $eo)}}
-				{{else if $re}}
-					{{$songDisp = print "[" $inSong "](https://www.newgrounds.com/audio/listen/" $re ")"}}
+			
+			{{$i := 0}}
+			{{$j := ""}}
+			{{$k := cslice}}
+			{{$info4 := ""}}
+			{{range $info2}}
+				{{$j = .}}
+				{{if eq $i 0}}
+					{{$j = reReplace $uc . ""}}
+				{{else if eq $i $last}}
+					{{break}}
 				{{end}}
+				{{$k = reFindAllSubmatches `<:(\S{1,}):\d{16,}> (\S{1,})` $j}}
+				{{range $k}}
+					{{$za := title (index . 1)}}
+					{{$zb := index . 2}}
+					{{$info3.Set $za $zb}}
+					{{$info4 = print "- **" $za ":** " $zb "\n"}}
+					{{if eq "Length" $za}}
+						{{if eq "Platformer" $zb}}
+							{{$lvlKind = "Platformer"}}
+						{{else}}
+							{{$lvlKind = "Classic"}}
+						{{end}}
+					{{end}}
+				{{end}}
+				{{$i = add $i 1}}
 			{{end}}
-			{{$Z = componentBuilder "allowed_mentions" (sdict "users" (cslice .User.ID)) "container" (sdict "components" (componentBuilder "text" (print "### " .User.Mention "'s request") "separator" true "text" (print
-			"### Level Info:"
+			{{$ZZ = componentBuilder "text" (print "### " .User.Mention "'s request") "separator" true "text" (print "### Recording info:"
+			"\n- **Level ID:** `" $lvlID "`"
 			"\n- **Level Name:** " $lvlName
 			"\n- **Creator:** " $creator
-			"\n- **Level ID:** `" $lvlID
-			"`\n- **Downloads:** " $download
-			"\n- **Level Type:** " $kind) "separator" true "text" (print
-			"### Recording Info:"
-			"\n- **Level Difficulty:** " $inDiff
-			"\n- **Level Length Completion:** " (index .ModalValues.lvlLen.value 0)
-			"\n- **Level Music" $str0 (or $songDisp $inSong)
-			"\n- **Additional Notes:** " $notes )))}}
+			"\n- **Difficulty:** " $inDiff
+			"\n- **Level Duration:** " $inLen
+			"\n- **Level Song" $str0 $lvlMusic
+			"\n- **Additional Notes:** " $notes
+			) "separator" true "text" (print "### Misc info:\n" (trimSpace $info4))}}
 		{{end}}
 	{{else}}
-		{{$Z = componentBuilder "allowed_mentions" (sdict "users" (cslice .User.ID)) "container" (sdict "components" (componentBuilder "text" (print "### " .User.Mention "'s request") "separator" true "text" (print
+		{{if not $lvlMusic}}
+			{{$lvlMusic = "*included in the level*"}}
+		{{end}}
+		{{$ZZ = componentBuilder "text" (print "### " .User.Mention "'s request") "separator" true "text" (print
 		"### Could not fetch level data, please verify the info of the level manually using <@1439081767574311055> (via </level:1454737867514314793> in <#643104805707055130>)."
-		"\n\n- **Level ID:** " $lvlID
-		"\n- **Level Difficulty:** " (index .ModalValues.lvlDiff.value 0)
-		"\n- **Level Length Completion:** " (index .ModalValues.lvlLen.value 0)
-		"\n- **Level Music:** " (or .ModalValues.lvlSong.value "*included in the level*")
-		"\n- **Additional Notes:** " $notes)))}}
+		"\n- **Level ID:** `" $lvlID "`"
+		"\n- **Level Difficulty:** " $inDiff
+		"\n- **Level Duration:** " $inLen
+		"\n- **Level Song:** " $lvlMusic
+		"\n- **Additional Notes:** " $notes)}}
 	{{end}}
-	{{$V := sdict "rID" .User.ID "date" currentTime.Unix "lvlID" $lvlID "lvlLen" $inLen "lvlDiff" $inDiff "lvlSong" $inSong "notes" $notes "lvlName" $lvlName "lvlCreator" $creator "lvlDL" $download "kind" $kind "submissions" (dict)}}
+	{{$msg := $recConst.lastID}}
+	{{$V := sdict "rID" .User.ID "date" currentTime.Unix "lvlID" $lvlID "lvlLen" $inLen "lvlDiff" $inDiff "lvlSong" $lvlMusic "notes" $notes "lvlName" $lvlName "lvlCreator" $creator "lvlDL" $info3.Downloads "kind" $info3.Length "submissions" (dict)}}
+	{{$Z := componentBuilder "allowed_mentions" (sdict "users" (cslice .User.ID)) "container" (sdict "components" $ZZ)}}
 	{{$subBtn4 := $recConst.subBtn4}}
 	{{$subBtn4.Set "custom_id" (print "record-requestDelete " .User.ID)}}
 	{{$Z.Merge (componentBuilder "container" (sdict "components" (componentBuilder "buttons" (cslice (cbutton $recConst.subBtn3) (cbutton $subBtn4)))))}}
@@ -194,6 +222,9 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 	{{$recConst.Set "userReq" $userReq}}
 	{{$recConst.Set "userMesID" $userMesID}}
 	{{dbSet 0 "recConst" $recConst}}
+	{{/*
+	look at 1-initial.yag
+	*/}}
 {{else if inFold .CustomID "record-noticeRequest"}}
 	{{$IDs := toInt64 (reFind `\d{17,19}` .CustomID)}}
 	{{if $reason := .ModalValues.reason.value}}
