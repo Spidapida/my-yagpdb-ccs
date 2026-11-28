@@ -1,1 +1,72 @@
-{{/* Cron: 0,15,30,45 6-9 1-3 * * */}}
+{{/* Interval: 5 minutes
+LOOK AT THISA BIT MORE
+*/}}
+
+{{$recConst := (dbGet 0 "recConst").Value}}
+{{$flag := 0}}
+
+{{$userReq := $recConst.userReq}}
+{{/* $day := formatTime currentTime "2" */}}
+{{$lastMonth := $recConst.lastMonth}}
+{{$dbName := print "monthRecord-" (formatTime currentTime "1")}}
+
+{{/* I wish there's a way to execute multiple entries without execCC twice; so this loop only run once, and would do another by five minutes */}}
+{{range $k, $v := $userReq}}
+	{{if gt currentTime.Unix (add $recConst.deadline $v.date)}}
+		{{execCC $recConst.noticeCC nil 1 (sdict "passed" (cslice $v.rID) "reason" "Your request has been automatically deleted due to no submissions. You may try to make a request again, if necessary.")}}
+		{{deleteMessage $recConst.recordCH $k}}
+		{{deleteThread $k}}
+		{{$userReq.Del $k}}
+		{{$recConst.userMesID.Del $k}}
+		{{$recConst.Set "userReq" $userReq}}
+		{{$flag = 1}}
+		{{break}}
+	{{end}}
+{{end}}
+
+{{if ne $dbName $lastMonth}}
+	{{$recConst.Set "lastMonth" $dbName}}
+	{{$poster := componentBuilder "text" (print "## " $recConst.posterMonthName " Recording Leaderboard")}}
+	{{$recConst.Set "posterMonthName" (print (formatTime currentTime "January 2006"))}}
+	{{$leaderboard := dbTopEntries $lastMonth 10 0}}
+	{{$contains := sdict "color" (randInt 0xFFFFFF)}}
+	{{try}}
+		{{takeRole $recConst.userOne $recConst.topOne}}
+		{{takeRole $recConst.userTwo $recConst.topTwo}}
+		{{takeRole $recConst.userThree $recConst.topThree}}
+	{{catch}}
+	{{end}}
+	{{$userMentions := cslice}}
+	{{if not (len $leaderboard)}}
+		{{$contains.Set "components" (componentBuilder "text" "## No recordings fulfilled :(")}}
+	{{else}}
+		{{$num := 1}}
+		{{$tally := ""}}
+		{{range $leaderboard}}
+			{{$tally = print $tally $num ". `" .Value "` **-** <@" .User.ID ">\n"}}
+			{{if eq $num 1}}
+				{{giveRole .User.ID $recConst.topOne}}
+				{{$recConst.Set "userOne" .User.ID}}
+			{{else if eq $num 2}}
+				{{giveRole .User.ID $recConst.topTwo}}
+				{{$recConst.Set "userTwo" .User.ID}}
+			{{else if eq $num 3}}
+				{{giveRole .User.ID $recConst.topThree}}
+				{{$recConst.Set "userThree" .User.ID}}
+			{{end}}
+			{{if le $num 3}}
+				{{$userMentions = $userMentions.Append .User.ID}}
+			{{end}}
+			{{$num = add $num 1}}
+		{{end}}
+		{{$contains.Set "components" (componentBuilder "text" $tally)}}
+	{{end}}
+	{{$poster.Add "container" $contains}}
+	{{$poster.Add "allowed_mentions" (sdict "users" $userMentions)}}
+	{{sendMessage $recConst.recordLBCH $poster}}
+	{{$flag = 1}}
+{{end}}
+
+{{if $flag}}
+	{{dbSet 0 "recConst" $recConst}}
+{{end}}
