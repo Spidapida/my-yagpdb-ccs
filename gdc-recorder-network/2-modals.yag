@@ -86,12 +86,65 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 		{{return}}
 	{{end}}
 	{{$LL := .ModalValues.lvlSong.value}}
+	{{$nt := .ModalValues.notes.value}}
+
+
+	{{if or $LL $nt}}
+		{{$flagged := ""}}
+		{{$filters := (dbGet 0 "collabConstants").Value}}
+		{{$allTxt := joinStr " " (cslice $LL $nt)}}
+		{{$cleanTxt := sanitizeText $allTxt}}
+
+		{{- range $filters.filterNonLatin -}}
+			{{- if (inFold $allTxt .) -}}
+				{{- $flagged = . -}}
+				{{- break -}}
+			{{- end -}}
+		{{- end -}}
+		{{- if not $flagged -}}
+			{{- range $f1 := cslice " " "\n" "-" -}}
+				{{- range $f2 := cslice " " "\n" "-" -}}
+					{{- range $filters.filterBasic -}}
+						{{- if (inFold $cleanTxt (print $f1 . $f2)) -}}
+							{{- $flagged = . -}}
+							{{- break -}}
+						{{- end -}}
+					{{- end -}}
+				{{- end -}}
+				{{- if $flagged -}}
+					{{- break -}}
+				{{- end -}}
+			{{- end -}}
+		{{- end -}}
+		{{- if not $flagged -}}
+			{{- range $filters.filterWildcards -}}
+				{{- if (inFold $allTxt .) -}}
+					{{- $flagged = . -}}
+					{{- break -}}
+				{{- end -}}
+			{{- end -}}
+		{{- end -}}
+		{{if $flagged}}
+			{{editResponse $IT nil $recConst.respAutoMod}}
+			{{sendMessage $recConst.flagCH (componentBuilder "allowed_mentions" (sdict) "text" (print .User.Mention " was blocked due to presence of `" $flagged "`:") "container" (sdict "components" (componentBuilder "text" 
+			(print "- Level Song: ```" (reReplace "```" $LL "`​`​`​")
+			"```\n- Notes: ```" (reReplace "```" $nt "`​`​`​") "```"))))}}
+			{{return}}
+		{{end}}
+	{{end}}
+
+
+	{{$notes := "*empty*"}}
+	{{if $nt}} {{/* <--- HERE! */}}
+		{{$notes = reReplace `[\*_~\x60\|\n]` $nt " "}}
+	{{end}}
 	{{$LM := reFindAll .LinkRegex $LL}}
 	{{if and $LL (not $LM)}}
-		{{editResponse $IT nil "Level music does not contain a link to the song. If your request does not need NONG for the level, then leave the section blank to avoid confusion."}}
+		{{editResponse $IT nil $recConst.respNoSong}}
 		{{return}}
 	{{end}}
 
+	{{try}} {{openThread $recConst.recTemp}} {{catch}} {{end}}
 	{{$fetch := sendMessageRetID $recConst.recTemp (print "https://gdbrowser.com/" $lvlID)}}
 	{{$regex := `(?i)\[([a-z0-9 \-]{1,})\]\(<?https?://\S{2,}>?\)`}}
 	{{$embed := sdict}}
@@ -107,22 +160,21 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 	{{$creator := "❓"}}
 	{{$userCoin := -1}}
 	{{$lvlKind := "❓"}}
-	{{$notes := "*empty*"}}
-	{{if $nt := .ModalValues.notes.value}}
-		{{$notes = reReplace `[\*_~\x60\|\n]` $nt " "}}
-	{{end}}
 	{{$inDiff := index .ModalValues.lvlDiff.value 0}}
 	{{$inLen := index .ModalValues.lvlLen.value 0}}
 	{{$str0 := " (in level):** "}}
 	{{$lvlMusic := ""}}
+	{{$lvlMusicStore := ""}}
 	{{if $LM}}
 		{{$str0 = " (NONG):** "}}
 		{{$l := 0}}
 		{{range $LM}}
 			{{if gt $l 0}}
 				{{$lvlMusic = print $lvlMusic ", "}}
+				{{$lvlMusicStore = print $lvlMusicStore ", "}}
 			{{end}}
 			{{$lvlMusic = print $lvlMusic .}}
+			{{$lvlMusicStore = print $lvlMusicStore .}}
 			{{$l = add $l 1}}
 		{{end}}
 	{{end}}
@@ -187,8 +239,7 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 		{{if not $lvlMusic}}
 			{{$lvlMusic = "*included in the level*"}}
 		{{end}}
-		{{$ZZ = componentBuilder "text" (print "### " .User.Mention "'s request") "separator" true "text" (print
-		"### Could not fetch level data, please verify the info of the level manually using <@1439081767574311055> (via </level:1454737867514314793> in <#643104805707055130>)."
+		{{$ZZ = componentBuilder "text" (print "### " .User.Mention "'s request") "separator" true "text" (print $recConst.respNONG
 		"\n- **Level ID:** `" $lvlID "`"
 		"\n- **Level Difficulty:** " $inDiff
 		"\n- **Level Duration:** " $inLen
@@ -196,7 +247,7 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 		"\n- **Additional Notes:** " $notes)}}
 	{{end}}
 	{{$msg := $recConst.lastID}}
-	{{$V := sdict "rID" .User.ID "date" currentTime.Unix "lvlID" $lvlID "lvlLen" $inLen "lvlDiff" $inDiff "lvlSong" $lvlMusic "notes" $notes "lvlName" $lvlName "lvlCreator" $creator "lvlDL" $info3.Downloads "kind" $info3.Length "submissions" (dict)}}
+	{{$V := sdict "rID" .User.ID "date" currentTime.Unix "lvlID" $lvlID "lvlLen" $inLen "lvlDiff" $inDiff "lvlSong" $lvlMusicStore "notes" $notes "lvlName" $lvlName "lvlCreator" $creator "lvlDL" $info3.Downloads "kind" $info3.Length "submissions" (dict)}}
 	{{$Z := componentBuilder "allowed_mentions" (sdict "users" (cslice .User.ID)) "container" (sdict "components" $ZZ)}}
 	{{$subBtn4 := $recConst.subBtn4}}
 	{{$subBtn4.Set "custom_id" (print "record-requestDelete " .User.ID)}}
@@ -204,8 +255,9 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 	{{$msgID := or ($userMesID.Get .User.ID) 1}}
 	{{$data := $userReq.Get $msgID}}
 	{{if $data}}
-		{{editResponse $IT nil "Your request has been edited."}}
 		{{editMessage nil $msgID $Z}}
+		{{editResponse $IT nil "Your request has been edited."}}
+		{{sendMessage $recConst.logCH (complexMessage "allowed_mentions" (sdict) "content" (print .User.Mention " has edited their recording request:") "file" (print "Before:\n" (json $data true) "\nAfter:\n" (json $V true)))}}
 		{{$V.Set "submissions" $data.submissions}}
 		{{$userReq.Set $msgID $V}}
 	{{else}}
@@ -227,12 +279,21 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 	*/}}
 {{else if inFold .CustomID "record-noticeRequest"}}
 	{{$IDs := toInt64 (reFind `\d{17,19}` .CustomID)}}
-	{{if $reason := .ModalValues.reason.value}}
+	{{/*
+	{{$reason := .ModalValues.reason.value}}
+	{{$logMe := sdict "allowed_mentions" (sdict)}}
+	{{if $reason}}
 		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted + sent a notice!")}}
 		{{execCC $recConst.noticeCC nil 1 (sdict "passed" (cslice $IDs) "reason" $reason)}}
+		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording request with reason:")}}
+		{{$logMe.Set "embed" (cembed "description" $reason)}}
 	{{else}}
 		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted!")}}
+		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording request with no reason.")}}
 	{{end}}
+	{{sendMessage $recConst.flagCH (complexMessage $logMe)}}
+	*/}}
+	{{$RN := execTemplate "RN" (sdict "IDs" $IDs "reason" .ModalValues.reason.value "sub" "request" "ccid" $recConst.noticeCC "mention" .User.Mention "flagCH" $recConst.flagCH)}}
 	{{$key := .Message.ID}}
 	{{deleteThread $key}}
 	{{deleteMessage .Channel.ID $key}}
@@ -241,16 +302,42 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 	{{dbSet 0 "recConst" $recConst}}
 {{else if inFold .CustomID "record-noticeVideo"}}
 	{{$IDs := toInt64 (reFind `\d{17,19}` .CustomID)}}
-	{{if $reason := .ModalValues.reason.value}}
+	{{/*
+	{{$reason := .ModalValues.reason.value}}
+	{{$logMe := sdict "allowed_mentions" (sdict)}}
+	{{if $reason}}
 		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted + sent a notice!")}}
 		{{execCC $recConst.noticeCC nil 1 (sdict "passed" (cslice $IDs) "reason" $reason)}}
+		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording submission with reason:")}}
+		{{$logMe.Set "embed" (cembed "description" $reason)}}
 	{{else}}
 		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted!")}}
+		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording submission with no reason.")}}
 	{{end}}
+	{{sendMessage $recConst.flagCH (complexMessage $logMe)}}
+	*/}}
+	{{$RN := execTemplate "RN" (sdict "IDs" $IDs "reason" .ModalValues.reason.value "sub" "submission" "ccid" $recConst.noticeCC "mention" .User.Mention "flagCH" $recConst.flagCH)}}
 	{{$req := $recConst.userReq.Get .Channel.ID}}
 	{{$key := $req.submissions.Get $IDs}}
 	{{deleteMessage .Channel.ID $key}}
 	{{$req.submissions.Del $key}}
 	{{$recConst.Set "userReq" $req}}
 	{{dbSet 0 "recConst" $recConst}}
+{{end}}
+
+{{define "RN"}}
+	{{$IDs := .IDs}}
+	{{$reason := .reason}}
+	{{$logMe := sdict "allowed_mentions" nil}}
+	{{$sub := .sub}}
+	{{if $reason}}
+		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted + sent a notice!")}}
+		{{execCC .ccid nil 1 (sdict "passed" (cslice $IDs) "reason" $reason)}}
+		{{$logMe.Set "content" (print .mention " deleted <@" $IDs ">'s recording " $sub " with reason:")}}
+		{{$logMe.Set "embed" (cembed "description" $reason)}}
+	{{else}}
+		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted!")}}
+		{{$logMe.Set "content" (print .mention " deleted <@" $IDs ">'s recording " $sub " with no reason.")}}
+	{{end}}
+	{{sendMessage .flagCH (complexMessage $logMe)}}
 {{end}}

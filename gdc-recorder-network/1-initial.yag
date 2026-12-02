@@ -28,6 +28,7 @@
 {{$recordLBCH := 1576289809142517871}} {{/* recording leaderboards */}}
 {{$recFinCH := 871010598316548177}} {{/* channel for finished recordings */}}
 {{$logCH := 1576291028233625836}} {{/* logging channel */}}
+{{$flagCH := 1476450948321906794}} {{/* logging but for more important ones */}}
 {{$recTemp := 1477587530433171486}} {{/* temporary channel for grabbing embed data from GDColon's website as well as forwards, must be a thread from the text channel :P */}}
 {{$topOne := 1543852123559567360}}
 {{$topTwo := 1576294817439424694}}
@@ -73,7 +74,7 @@
 {{$LNote := sdict "label" "Additional Notes" "description" "Additional requests for recording (for example, no coin collection)"}} {{/* clabel */}}
 {{$TINote := sdict "custom_id" "notes" "placeholder" "i.e., no coins" "required" false "max_length" 200 "min_length" 1 "style" 2}} {{/* ctextInput */}}
 
-{{$desc01 := "## Welcome to <#1164904187298054195>!"}}
+{{$desc01 := "## Welcome to <#1576289629470982254>!"}}
 {{$desc02 :=  `### Recording Request Guidelines
 1. The level requested must be your work, or a level you are part of in a level collaboration.
 2. The level must be uploaded in the game publicly. This will be checked automatically, when possible.
@@ -92,6 +93,10 @@
 {{$subBtn3 := sdict "emoji" (sdict "id" "1105592427554803782" ) "style" "grey" "label" "Edit Details" "custom_id" "record-Request"}}
 {{$subBtn4 := sdict "emoji" (sdict "id" "868539464883007498" ) "style" "danger" "label" "Delete Request" "custom_id" "record-requestDelete"}}
 
+{{$respNONG := "### Could not fetch level data, please verify the info of the level manually using <@1439081767574311055> (via </level:1454737867514314793> in <#643104805707055130>)."}}
+{{$respAutoMod := "You are trying to submit a request and AutoMod caught something it deems not appropriate. To rectify this, remove that, or reach out to <@&870432686064414750> or <@&643101579016273941> via <#1198065126780186665>."}}
+{{$respNoSong := "Level music does not contain a link to the song. If your request does not need NONG for the level, then leave the section blank to avoid confusion."}}
+
 {{$navFirst := sdict "label" "First Page" "style" "grey" "custom_id" "record-lbNav 1"}}
 {{$navPrev := sdict "emoji" (sdict "id" "1423564533347258418") "style" "grey" "custom_id" "record-lbNavPrev"}}
 {{$navJump := sdict "emoji" (sdict "id" "1423564539974258740") "style" "grey" "custom_id" "record-lbNavJump"}}
@@ -105,6 +110,7 @@
 "recordLBCH"		$recordLBCH
 "recFinCH"			$recFinCH
 "logCH"				$logCH
+"flagCH"			$flagCH
 "recTemp"			$recTemp
 "formats"			$formats
 "noticeCC"			$noticeCC
@@ -128,6 +134,10 @@
 "subBtn3"			$subBtn3
 "subBtn4"			$subBtn4
 
+"respNONG"			$respNONG
+"respAutoMod"		$respAutoMod
+"respNoSong"		$respNoSong
+
 "navFirst"			$navFirst
 "navPrev"			$navPrev
 "navJump"			$navJump
@@ -150,10 +160,7 @@
 "dbName"			(print "monthRecord-" (formatTime currentTime "1"))
 "posterMonthName"	(print (formatTime currentTime "January 2006"))
 }}
-{{/* "scrollTop" $top
-"lastMonth" $month key-value exists but it's at the end of the code */}}
-
-
+{{/* "lastMonth" $month key-value exists but it's at the end of the code */}}
 
 {{if $grab := (dbGet 0 "recConst").Value}}
 	{{range $k, $v := $recConst}}

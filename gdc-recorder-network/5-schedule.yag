@@ -7,7 +7,7 @@ LOOK AT THISA BIT MORE
 
 {{$userReq := $recConst.userReq}}
 {{/* $day := formatTime currentTime "2" */}}
-{{$lastMonth := $recConst.lastMonth}}
+{{$lastMonth := $recConst.dbName}}
 {{$dbName := print "monthRecord-" (formatTime currentTime "1")}}
 
 {{/* I wish there's a way to execute multiple entries without execCC twice; so this loop only run once, and would do another by five minutes */}}
@@ -25,7 +25,7 @@ LOOK AT THISA BIT MORE
 {{end}}
 
 {{if ne $dbName $lastMonth}}
-	{{$recConst.Set "lastMonth" $dbName}}
+	{{$recConst.Set "dbName" $dbName}}
 	{{$poster := componentBuilder "text" (print "## " $recConst.posterMonthName " Recording Leaderboard")}}
 	{{$recConst.Set "posterMonthName" (print (formatTime currentTime "January 2006"))}}
 	{{$leaderboard := dbTopEntries $lastMonth 10 0}}
