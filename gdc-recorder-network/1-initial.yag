@@ -96,6 +96,7 @@
 {{$respNONG := "### Could not fetch level data, please verify the info of the level manually using <@1439081767574311055> (via </level:1454737867514314793> in <#643104805707055130>)."}}
 {{$respAutoMod := "You are trying to submit a request and AutoMod caught something it deems not appropriate. To rectify this, remove that, or reach out to <@&870432686064414750> or <@&643101579016273941> via <#1198065126780186665>."}}
 {{$respNoSong := "Level music does not contain a link to the song. If your request does not need NONG for the level, then leave the section blank to avoid confusion."}}
+{{$respReq := "### To make a submission, simply send a message containing a video attachment, or video link. Check https://discord.com/channels/643089441463992340/1577585194959896638 for recording submission guidelines."}}
 
 {{$navFirst := sdict "label" "First Page" "style" "grey" "custom_id" "record-lbNav 1"}}
 {{$navPrev := sdict "emoji" (sdict "id" "1423564533347258418") "style" "grey" "custom_id" "record-lbNavPrev"}}
@@ -137,6 +138,7 @@
 "respNONG"			$respNONG
 "respAutoMod"		$respAutoMod
 "respNoSong"		$respNoSong
+"respReq"			$respReq
 
 "navFirst"			$navFirst
 "navPrev"			$navPrev

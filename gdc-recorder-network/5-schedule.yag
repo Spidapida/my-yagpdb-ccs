@@ -12,7 +12,7 @@ LOOK AT THISA BIT MORE
 
 {{/* I wish there's a way to execute multiple entries without execCC twice; so this loop only run once, and would do another by five minutes */}}
 {{range $k, $v := $userReq}}
-	{{if gt currentTime.Unix (add $recConst.deadline $v.date)}}
+	{{if and (gt currentTime.Unix (add $recConst.deadline $v.date)) (not $v.submissions)}}
 		{{execCC $recConst.noticeCC nil 1 (sdict "passed" (cslice $v.rID) "reason" "Your request has been automatically deleted due to no submissions. You may try to make a request again, if necessary.")}}
 		{{deleteMessage $recConst.recordCH $k}}
 		{{deleteThread $k}}
@@ -30,12 +30,10 @@ LOOK AT THISA BIT MORE
 	{{$recConst.Set "posterMonthName" (print (formatTime currentTime "January 2006"))}}
 	{{$leaderboard := dbTopEntries $lastMonth 10 0}}
 	{{$contains := sdict "color" (randInt 0xFFFFFF)}}
-	{{try}}
-		{{takeRole $recConst.userOne $recConst.topOne}}
-		{{takeRole $recConst.userTwo $recConst.topTwo}}
-		{{takeRole $recConst.userThree $recConst.topThree}}
-	{{catch}}
-	{{end}}
+	{{takeRole $recConst.userOne $recConst.topOne}}
+	{{takeRole $recConst.userTwo $recConst.topTwo}}
+	{{takeRole $recConst.userThree $recConst.topThree}}
+	
 	{{$userMentions := cslice}}
 	{{if not (len $leaderboard)}}
 		{{$contains.Set "components" (componentBuilder "text" "## No recordings fulfilled :(")}}

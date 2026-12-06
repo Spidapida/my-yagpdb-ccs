@@ -126,7 +126,7 @@
 		{{$recConst.Set "userReq" $userReq}}
 		{{dbSet 0 "recConst" $recConst}}
 		{{$P := dbIncr $submitter "footageRecords" 1}}
-		{{$P = 0}}
+		{{$P = dbIncr $submitter "gdcandy" 1}}
 	{{else if in .CustomID "record-videoDelete"}}
 		{{$submitter := toInt64 (reFind `\d{17,19}$` .CustomID)}}
 		{{if eq $submitter .User.ID}}
@@ -138,7 +138,7 @@
 		{{else}}
 			{{sendResponse nil (complexMessage "content" (print "Only <@&870432686064414750>, <@&643101579016273941>, and <@" $submitter "> can delete this footage submission.") "ephemeral" true)}}
 		{{end}}
-	{{else if in .CustomID "record-confirmVideoDelete"}} {{/* you aew here!!!!*/}}
+	{{else if in .CustomID "record-confirmVideoDelete"}}
 		{{$submitter := toInt64 (reFind `\d{17,19}$` .CustomID)}}
 		{{deleteMessage .Channel.ID ($data.submissions.Get $submitter).msgID 0}}
 		{{$reqData := sdict}}

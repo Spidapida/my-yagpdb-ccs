@@ -265,7 +265,7 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 		{{editMessage nil $msg $Z}}
 		{{$msg = (createThread nil $msg (print .User.Username "'s request submissions")).ID}}
 		{{editThread $msg (sdict "slowmode" 60)}}
-		{{sendMessage $msg "## To make a submission, simply send a message containing a video attachment, or video link."}}
+		{{sendMessage $msg $recConst.respReq}}
 		{{$new := sendMessageRetID nil (componentBuilder "container" (sdict "components" (componentBuilder "text" $recConst.desc01 "separator" true "text" $recConst.desc02 "separator" true "section" (sdict "text" $recConst.desc03 "button" (cbutton $recConst.reqBtn)) "separator" true "section" (sdict "text" $recConst.desc04 "button" (cbutton $recConst.scrollTop)))))}}
 		{{$recConst.Set "lastID" $new}}
 		{{$userReq.Set $msg $V}}
@@ -279,20 +279,6 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 	*/}}
 {{else if inFold .CustomID "record-noticeRequest"}}
 	{{$IDs := toInt64 (reFind `\d{17,19}` .CustomID)}}
-	{{/*
-	{{$reason := .ModalValues.reason.value}}
-	{{$logMe := sdict "allowed_mentions" (sdict)}}
-	{{if $reason}}
-		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted + sent a notice!")}}
-		{{execCC $recConst.noticeCC nil 1 (sdict "passed" (cslice $IDs) "reason" $reason)}}
-		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording request with reason:")}}
-		{{$logMe.Set "embed" (cembed "description" $reason)}}
-	{{else}}
-		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted!")}}
-		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording request with no reason.")}}
-	{{end}}
-	{{sendMessage $recConst.flagCH (complexMessage $logMe)}}
-	*/}}
 	{{$RN := execTemplate "RN" (sdict "IDs" $IDs "reason" .ModalValues.reason.value "sub" "request" "ccid" $recConst.noticeCC "mention" .User.Mention "flagCH" $recConst.flagCH)}}
 	{{$key := .Message.ID}}
 	{{deleteThread $key}}
@@ -301,27 +287,15 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 	{{$recConst.userMesID.Del $IDs}}
 	{{dbSet 0 "recConst" $recConst}}
 {{else if inFold .CustomID "record-noticeVideo"}}
-	{{$IDs := toInt64 (reFind `\d{17,19}` .CustomID)}}
-	{{/*
-	{{$reason := .ModalValues.reason.value}}
-	{{$logMe := sdict "allowed_mentions" (sdict)}}
-	{{if $reason}}
-		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted + sent a notice!")}}
-		{{execCC $recConst.noticeCC nil 1 (sdict "passed" (cslice $IDs) "reason" $reason)}}
-		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording submission with reason:")}}
-		{{$logMe.Set "embed" (cembed "description" $reason)}}
-	{{else}}
-		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted!")}}
-		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording submission with no reason.")}}
-	{{end}}
-	{{sendMessage $recConst.flagCH (complexMessage $logMe)}}
-	*/}}
+	{{$IDs := toInt64 (reFind `\d{17,19}` .CustomID)}} {{/* USER ID!!! */}}
 	{{$RN := execTemplate "RN" (sdict "IDs" $IDs "reason" .ModalValues.reason.value "sub" "submission" "ccid" $recConst.noticeCC "mention" .User.Mention "flagCH" $recConst.flagCH)}}
-	{{$req := $recConst.userReq.Get .Channel.ID}}
-	{{$key := $req.submissions.Get $IDs}}
-	{{deleteMessage .Channel.ID $key}}
-	{{$req.submissions.Del $key}}
-	{{$recConst.Set "userReq" $req}}
+	{{$req := $userReq.Get .Channel.ID}}
+	{{$key := $req.submissions.Get $IDs}} {{/* data submission */}}
+	{{deleteMessage .Channel.ID $key.msgID}}
+	{{$req.submissions.Del $IDs}}
+	{{$userReq.Set .Channel.ID $req}}
+	{{$recConst.Set "userReq" $userReq}}
+	
 	{{dbSet 0 "recConst" $recConst}}
 {{end}}
 
@@ -341,3 +315,36 @@ PLS SANITIZE EVERY TEXTS TO AVOID THE BIG HOOPLA HOPLA HOOP OF PEOPLE BREAKING T
 	{{end}}
 	{{sendMessage .flagCH (complexMessage $logMe)}}
 {{end}}
+
+
+{{/* "record-noticeRequest"
+	{{$reason := .ModalValues.reason.value}}
+	{{$logMe := sdict "allowed_mentions" (sdict)}}
+	{{if $reason}}
+		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted + sent a notice!")}}
+		{{execCC $recConst.noticeCC nil 1 (sdict "passed" (cslice $IDs) "reason" $reason)}}
+		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording request with reason:")}}
+		{{$logMe.Set "embed" (cembed "description" $reason)}}
+	{{else}}
+		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted!")}}
+		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording request with no reason.")}}
+	{{end}}
+	{{sendMessage $recConst.flagCH (complexMessage $logMe)}}
+	*/}}
+
+
+	
+	{{/* "record-noticeVideo"
+	{{$reason := .ModalValues.reason.value}}
+	{{$logMe := sdict "allowed_mentions" (sdict)}}
+	{{if $reason}}
+		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted + sent a notice!")}}
+		{{execCC $recConst.noticeCC nil 1 (sdict "passed" (cslice $IDs) "reason" $reason)}}
+		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording submission with reason:")}}
+		{{$logMe.Set "embed" (cembed "description" $reason)}}
+	{{else}}
+		{{sendResponse nil (complexMessage "ephemeral" true "content" "Deleted!")}}
+		{{$logMe.Set "content" (print .User.Mention " deleted <@" $IDs ">'s recording submission with no reason.")}}
+	{{end}}
+	{{sendMessage $recConst.flagCH (complexMessage $logMe)}}
+	*/}}
