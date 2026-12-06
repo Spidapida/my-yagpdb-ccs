@@ -109,7 +109,7 @@
 			{{$Z.Add "section" (sdict "text" (print "Link: `" $subData.submissions "`") "button" (cbutton "style" "link" "label" "Download Video" "url" $subData.submissions))}}
 		{{end}}
 		{{sendMessage $recConst.recFinCH (componentBuilder "allowed_mentions" (sdict "users" (cslice $data.rID $submitter)) "container" (sdict "components" $Z))}}
-		{{sendMessage $recConst.logCH (componentBuilder "allowed_mentions" nil "text" (print .User.Mention " approved the following request:" "container" (sdict "components" $Z)))}}
+		{{sendMessage $recConst.logCH (componentBuilder "allowed_mentions" nil "text" (print .User.Mention " approved the following request:") "container" (sdict "components" $Z))}}
 
 		{{$dbName := $recConst.dbName}}
 		{{$Q := dbGet $submitter $dbName}}
